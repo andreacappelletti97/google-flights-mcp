@@ -143,6 +143,13 @@ const startHttp = async (): Promise<void> => {
 
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
+      // The SDK assigns the session id DURING handleRequest of the initialize
+      // request — registering the session after connect/handleRequest is too
+      // late and every follow-up request 400s as "no session". This callback
+      // fires the instant the id exists.
+      onsessioninitialized: (sid) => {
+        sessions.set(sid, { server, transport });
+      },
     });
 
     transport.onclose = () => {
@@ -151,9 +158,6 @@ const startHttp = async (): Promise<void> => {
     };
 
     await server.connect(transport);
-
-    const sid = transport.sessionId;
-    if (sid) sessions.set(sid, { server, transport });
 
     await transport.handleRequest(req, res, req.body);
   });
